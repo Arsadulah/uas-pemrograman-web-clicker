@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tap Adventure: Game Mini Interaktif Berbasis Web</title>
+  
+  <!-- Font Tipografi Naskah Kuno: Cinzel Decorative untuk Judul & Crimson Pro untuk Bacaan -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- SVG Filter untuk Tekstur Perkamen Woodcut Halus -->
+  <svg class="svg-filters" aria-hidden="true" style="position: absolute; width: 0; height: 0; pointer-events: none;">
+    <filter id="woodcut-grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise" />
+      <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.08 0" />
+      <feComposite in2="SourceGraphic" in="glitch" operator="in" />
+    </filter>
+  </svg>
+
+  <main id="app-root">
+    <!-- Header Permainan -->
+    <header class="game-header">
+      <div class="header-main">
+        <h1 class="game-title">Tap Adventure</h1>
+        <p class="game-sub">Kalahkan monster, kumpulkan emas, taklukkan setiap wilayah.</p>
+      </div>
+
+      <!-- Bilah Opsi Utilitas Cepat -->
+      <div class="utility-bar">
+        <button id="btn-sound" class="btn-util" aria-label="Nyalakan atau matikan suara" title="Toggle Suara">
+          <span class="icon-sound" aria-hidden="true">🔊</span>
+          <span class="util-text">Suara</span>
+        </button>
+        <button id="btn-theme" class="btn-util" aria-label="Ganti mode terang atau gelap" title="Toggle Tema">
+          <span class="icon-theme" aria-hidden="true">🕯️</span>
+          <span class="util-text">Malam</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Area Arena Pertarungan & Monster -->
+    <section class="arena" id="arena" aria-label="Arena Pertarungan Naskah Kuno">
+      
+      <!-- Wilayah & Indikator Kombo -->
+      <div class="arena-top-row">
+        <div class="biome-badge" id="biome-indicator">Hutan Belantara Kuno</div>
+        <div class="combo-counter" id="combo-box" aria-live="polite">
+          <span class="combo-label">Kombo:</span>
+          <span class="combo-num" id="combo-val">0x</span>
+        </div>
+      </div>
+
+      <!-- Papan Emas & Tahap -->
+      <div class="hud-status">
+        <div class="gold-display" id="gold-display" aria-live="polite">
+          <span class="coin-symbol" aria-hidden="true">🪙</span>
+          <span id="gold-text">0</span>
+        </div>
+        <div class="stage-tag" id="stage-text">Tahap 1</div>
+      </div>
+
+      <!-- Peringatan Batas Waktu Bos (Aktif jika Boss Stage) -->
+      <div class="boss-timer-container" id="boss-timer-wrap" style="display: none;">
+        <span class="boss-timer-label">WAKTU TERSISA:</span>
+        <span class="boss-timer-val" id="boss-timer-num">30s</span>
+        <div class="boss-timer-bar"><i id="boss-timer-fill"></i></div>
+      </div>
+
+      <!-- Nama & Titel Monster -->
+      <div class="monster-header">
+        <h2 class="monster-name" id="monster-name">Gumpalan Rawa</h2>
+        <div class="monster-title" id="monster-title">Monster Berlendir Penghuni Lumpur</div>
+      </div>
+
+      <!-- Bar Nyawa HP Monster -->
+      <div class="hp-gauge" role="progressbar" aria-label="Nyawa Monster" aria-valuemin="0" aria-valuemax="100">
+        <div class="hp-track">
+          <i class="hp-fill" id="hp-bar-fill"></i>
+        </div>
+        <span class="hp-text" id="hp-num-text">10 / 10</span>
+      </div>
+
+      <!-- Wadah Tombol Interaksi Monster Ketuk -->
+      <div class="monster-stage">
+        <button id="monster-btn" class="monster-trigger" aria-label="Ketuk untuk menyerang monster">
+          <!-- Ilustrasi SVG disuntikkan dinamis melalui JS -->
+          <div id="monster-art-wrapper" class="monster-art-frame"></div>
+        </button>
+      </div>
+
+      <!-- Statistik Pertarungan Singkat -->
+      <div class="battle-stats-row">
+        <div class="stat-cell">
+          <span class="stat-lbl">Pukulan:</span>
+          <strong id="stat-tap" class="stat-val">1</strong>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-lbl">Otomatis / dtk:</span>
+          <strong id="stat-dps" class="stat-val">0</strong>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-lbl">Tumbang:</span>
+          <strong id="stat-kills" class="stat-val">0</strong>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Toko Perekrutan & Perlengkapan -->
+    <section class="shop-panel" aria-label="Perekrutan Pasukan dan Perlengkapan">
+      <div class="shop-header">
+        <h2 class="shop-title">Arsenal & Ekspedisi</h2>
+        <p class="shop-desc">Tingkatkan persenjataan atau rekrut sekutu untuk pertempuran otomatis.</p>
+      </div>
+
+      <!-- Daftar Kartu Perlengkapan -->
+      <div id="shop-list" class="shop-items-container"></div>
+
+      <!-- Footer Pengaturan Sederhana & Simpan -->
+      <footer class="game-footer">
+        <span class="autosave-notice" id="save-msg">Progres tersimpan rapi.</span>
+        <button id="btn-reset" class="btn-ink-danger" aria-label="Mulai ulang petualangan">Mulai Ulang Data</button>
+      </footer>
+    </section>
+  </main>
+
+  <!-- Skrip JavaScript Terstruktur Modular -->
+  <script src="audio.js"></script>
+  <script src="monsters.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

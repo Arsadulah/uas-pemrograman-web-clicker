@@ -1,0 +1,623 @@
+/**
+ * style.css - Tema Woodcut Naskah Kuno Perkamen
+ * Desain tanpa warna generik AI: Menekankan kontras tinta hitam pekat,
+ * aksen merah bata, emas tua perkamen, dan tekstur cross-hatching.
+ */
+
+:root {
+  /* Palet Mode Terang: Perkamen Siang */
+  --bg-parchment: #F2E8D5;
+  --surface-parchment: #E8DCC4;
+  --surface-card: #FAF4E8;
+  --ink-deep: #1A1209;
+  --ink-secondary: #5C4A30;
+  --ink-border: #4A3A22;
+  --blood-red: #8B2500;
+  --blood-red-subtle: #D95338;
+  --gold-antique: #9B6E00;
+  --moss-green: #2D4A1E;
+  --moss-green-light: #4A6E36;
+  --white-soft: #FFFFFF;
+
+  /* Font */
+  --font-display: "Cinzel Decorative", Georgia, serif;
+  --font-body: "Crimson Pro", "Times New Roman", serif;
+
+  /* Radius & Ukuran */
+  --border-thick: 2px solid var(--ink-border);
+  --border-double: 4px double var(--ink-border);
+}
+
+/* Palet Mode Gelap: Perkamen Malam */
+[data-theme="dark"] {
+  --bg-parchment: #0E0B06;
+  --surface-parchment: #18140D;
+  --surface-card: #221C14;
+  --ink-deep: #EADBCE;
+  --ink-secondary: #9E8C74;
+  --ink-border: #6B5B46;
+  --blood-red: #D94625;
+  --blood-red-subtle: #E86B4D;
+  --gold-antique: #C89A30;
+  --moss-green: #4D7838;
+  --moss-green-light: #6E9F52;
+  --white-soft: #1E1710;
+}
+
+/* Reset Standar */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-parchment);
+  color: var(--ink-deep);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.45;
+  min-height: 100vh;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Latar Belakang Berdasarkan Wilayah (Bioma) */
+body.biome-forest {
+  background-image: radial-gradient(circle at 50% 10%, rgba(45, 74, 30, 0.08) 0%, transparent 60%);
+}
+body.biome-cave {
+  background-image: radial-gradient(circle at 50% 20%, rgba(70, 60, 50, 0.12) 0%, transparent 70%);
+}
+body.biome-swamp {
+  background-image: radial-gradient(circle at 50% 15%, rgba(60, 75, 45, 0.12) 0%, transparent 65%);
+}
+body.biome-citadel {
+  background-image: radial-gradient(circle at 50% 10%, rgba(139, 37, 0, 0.09) 0%, transparent 65%);
+}
+
+/* Container Utama Responsif */
+#app-root {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 18px 16px 40px;
+  display: grid;
+  gap: 22px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 820px) {
+  #app-root {
+    grid-template-columns: 1.15fr 0.95fr;
+    align-items: start;
+    padding-top: 28px;
+  }
+  .game-header {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ========================================================
+   HEADER & UTILITAS
+======================================================== */
+.game-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: var(--border-double);
+  padding-bottom: 12px;
+}
+
+.game-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3.5vw, 2.2rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 4px;
+  color: var(--ink-deep);
+}
+
+.game-sub {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--ink-secondary);
+  font-style: italic;
+}
+
+.utility-bar {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-util {
+  background: var(--surface-card);
+  border: var(--border-thick);
+  color: var(--ink-deep);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 2px 2px 0 var(--ink-border);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.btn-util:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink-border);
+}
+
+.btn-util:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ink-border);
+}
+
+/* ========================================================
+   ARENA PERTARUNGAN (PANEL KIRI)
+======================================================== */
+.arena {
+  background-color: var(--surface-parchment);
+  border: var(--border-thick);
+  border-radius: 4px;
+  padding: 18px 20px 22px;
+  text-align: center;
+  position: relative;
+  box-shadow: 4px 4px 0 var(--ink-border);
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Row Atas: Bioma & Kombo */
+.arena-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.biome-badge {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--moss-green);
+  border: 1px solid currentColor;
+  padding: 3px 8px;
+  border-radius: 2px;
+}
+
+[data-theme="dark"] .biome-badge {
+  color: var(--moss-green-light);
+}
+
+.combo-counter {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  transition: transform 0.1s ease;
+}
+
+.combo-counter.combo-active {
+  color: var(--blood-red);
+  transform: scale(1.1);
+}
+
+.combo-num {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--blood-red);
+}
+
+/* HUD Emas & Tahap */
+.hud-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px dashed var(--ink-border);
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+}
+
+.gold-display {
+  font-family: var(--font-body);
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: var(--gold-antique);
+}
+
+.stage-tag {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--ink-deep);
+}
+
+/* Boss Timer */
+.boss-timer-container {
+  background: var(--surface-card);
+  border: 1px solid var(--blood-red);
+  padding: 6px 12px;
+  margin-bottom: 12px;
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.boss-timer-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--blood-red);
+  letter-spacing: 0.05em;
+}
+
+.boss-timer-val {
+  font-weight: 700;
+  color: var(--blood-red);
+  font-variant-numeric: tabular-nums;
+  width: 32px;
+}
+
+.boss-timer-bar {
+  flex: 1;
+  height: 8px;
+  background: var(--surface-parchment);
+  border: 1px solid var(--blood-red);
+}
+
+.boss-timer-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--blood-red);
+  transition: width 0.2s linear;
+}
+
+/* Nama & Titel Monster */
+.monster-header {
+  margin-bottom: 10px;
+}
+
+.monster-name {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  margin: 0;
+  color: var(--ink-deep);
+}
+
+.monster-title {
+  font-size: 0.95rem;
+  color: var(--ink-secondary);
+  font-style: italic;
+}
+
+/* Bar Darah HP */
+.hp-gauge {
+  max-width: 380px;
+  margin: 0 auto 16px;
+}
+
+.hp-track {
+  height: 16px;
+  background-color: var(--surface-card);
+  border: 2px solid var(--ink-border);
+  border-radius: 2px;
+  overflow: hidden;
+  position: relative;
+}
+
+.hp-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background-color: var(--blood-red);
+  transition: width 0.12s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.hp-text {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Panggung Monster & Tombol Pukul */
+.monster-stage {
+  padding: 10px 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.monster-trigger {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  outline: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.monster-art-frame {
+  width: 180px;
+  height: 180px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: transform 0.08s ease;
+}
+
+.monster-art {
+  width: 100%;
+  height: 100%;
+  color: var(--ink-deep);
+  filter: drop-shadow(2px 3px 0 rgba(26, 18, 9, 0.15));
+}
+
+.boss-art {
+  width: 110%;
+  height: 110%;
+  color: var(--blood-red);
+}
+
+/* Baris Statistik Cepat */
+.battle-stats-row {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--ink-border);
+  font-size: 0.92rem;
+  color: var(--ink-secondary);
+}
+
+.stat-val {
+  color: var(--ink-deep);
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+/* ========================================================
+   TOKO & ARSENAL (PANEL KANAN)
+======================================================== */
+.shop-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.shop-header {
+  border-bottom: 2px solid var(--ink-border);
+  padding-bottom: 6px;
+}
+
+.shop-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  margin: 0 0 2px;
+  color: var(--ink-deep);
+}
+
+.shop-desc {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--ink-secondary);
+}
+
+.shop-items-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Kartu Item Bergaya Stempel Naskah */
+.upgrade-card {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  background-color: var(--surface-card);
+  border: var(--border-thick);
+  border-radius: 4px;
+  padding: 10px 14px;
+  color: var(--ink-deep);
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  box-shadow: 2px 2px 0 var(--ink-border);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.1s;
+}
+
+.upgrade-card:not(:disabled):hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink-border);
+  border-color: var(--moss-green);
+}
+
+.upgrade-card:not(:disabled):active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ink-border);
+}
+
+.upgrade-card:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
+.upgrade-icon-slot {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--ink-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-parchment);
+  color: var(--ink-deep);
+}
+
+.upgrade-icon-slot svg {
+  width: 28px;
+  height: 28px;
+}
+
+.upgrade-details {
+  display: flex;
+  flex-direction: column;
+}
+
+.upgrade-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.upgrade-desc {
+  font-size: 0.85rem;
+  color: var(--ink-secondary);
+}
+
+.upgrade-pricing {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+}
+
+.upgrade-cost {
+  font-weight: 700;
+  color: var(--gold-antique);
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.upgrade-level {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+/* Footer & Tombol Reset */
+.game-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 14px;
+  border-top: 1px dashed var(--ink-border);
+  color: var(--ink-secondary);
+  font-size: 0.88rem;
+}
+
+.btn-ink-danger {
+  background: transparent;
+  border: 1px solid var(--blood-red);
+  color: var(--blood-red);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-ink-danger:hover {
+  background: var(--blood-red);
+  color: var(--bg-parchment);
+}
+
+/* ========================================================
+   ANIMASI & GAME FEEL (FEEDBACK PUKULAN)
+======================================================== */
+
+/* Guncangan Arena (Screen Shake) */
+.shake {
+  animation: arena-shake 0.14s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes arena-shake {
+  10%, 90% { transform: translate3d(-2px, 0, 0); }
+  20%, 80% { transform: translate3d(3px, -1px, 0); }
+  30%, 50%, 70% { transform: translate3d(-3px, 2px, 0); }
+  40%, 60% { transform: translate3d(2px, 1px, 0); }
+}
+
+/* Hit-Flash & Tekukan Monster */
+.monster-art-frame.hit {
+  transform: scale(0.92) rotate(-3deg);
+  filter: brightness(2) contrast(1.5);
+}
+
+.monster-art-frame.crit-hit {
+  transform: scale(0.86) rotate(5deg);
+  filter: sepia(1) hue-rotate(-50deg) saturate(3);
+}
+
+/* Angka Damage Melayang */
+.pop-damage {
+  position: absolute;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.3rem;
+  color: var(--blood-red);
+  pointer-events: none;
+  animation: pop-rise 0.75s ease-out forwards;
+  z-index: 50;
+  text-shadow: 1px 1px 0 var(--surface-parchment);
+}
+
+.pop-damage.crit {
+  font-size: 1.85rem;
+  color: #B51D00;
+  text-shadow: 2px 2px 0 var(--gold-antique);
+}
+
+@keyframes pop-rise {
+  0% { transform: translate3d(0, 0, 0) scale(0.7); opacity: 1; }
+  20% { transform: translate3d(0, -15px, 0) scale(1.15); }
+  100% { transform: translate3d(0, -65px, 0) scale(0.9); opacity: 0; }
+}
+
+/* Koin Melayang Terbang Menuju HUD Emas */
+.flying-coin {
+  position: absolute;
+  font-size: 1.25rem;
+  pointer-events: none;
+  z-index: 60;
+  animation: coin-fly 0.65s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes coin-fly {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  100% { transform: translate3d(var(--tx, -40px), var(--ty, -100px), 0) scale(0.4); opacity: 0; }
+}
+
+/* Partikel Pukulan (Sparks) */
+.hit-spark {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background-color: var(--blood-red);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: spark-scatter 0.4s ease-out forwards;
+}
+
+@keyframes spark-scatter {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+}
+
+/* Aksesibilitas Prefers Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .shake, .pop-damage, .flying-coin, .hit-spark, .monster-art-frame {
+    animation: none !important;
+    transition: none !important;
+  }
+}
