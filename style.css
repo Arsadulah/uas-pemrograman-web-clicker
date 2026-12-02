@@ -1,7 +1,7 @@
 /**
  * style.css - Tema Woodcut Naskah Kuno Perkamen
- * Desain tanpa warna generik AI: Menekankan kontras tinta hitam pekat,
- * aksen merah bata, emas tua perkamen, dan tekstur cross-hatching.
+ * Mencakup gaya seluruh alur permainan: Main Menu, Pemilihan & Pembuatan Karakter,
+ * Konfirmasi, Pengaturan, serta Arena Gameplay & Toko.
  */
 
 :root {
@@ -13,17 +13,17 @@
   --ink-secondary: #5C4A30;
   --ink-border: #4A3A22;
   --blood-red: #8B2500;
-  --blood-red-subtle: #D95338;
+  --blood-text: #8B2500;
   --gold-antique: #9B6E00;
+  --gold-text: #7A5400; /* Kontras >= 4.5:1 untuk teks kecil di atas perkamen */
   --moss-green: #2D4A1E;
   --moss-green-light: #4A6E36;
-  --white-soft: #FFFFFF;
 
-  /* Font */
-  --font-display: "Cinzel Decorative", Georgia, serif;
-  --font-body: "Crimson Pro", "Times New Roman", serif;
+  /* Tipografi Naskah Kuno */
+  --font-display: "Cinzel Decorative", Georgia, "Times New Roman", serif;
+  --font-body: "Crimson Pro", Georgia, "Times New Roman", serif;
 
-  /* Radius & Ukuran */
+  /* Bingkai & Border Tegas */
   --border-thick: 2px solid var(--ink-border);
   --border-double: 4px double var(--ink-border);
 }
@@ -34,19 +34,23 @@
   --surface-parchment: #18140D;
   --surface-card: #221C14;
   --ink-deep: #EADBCE;
-  --ink-secondary: #9E8C74;
+  --ink-secondary: #A6937A;
   --ink-border: #6B5B46;
   --blood-red: #D94625;
-  --blood-red-subtle: #E86B4D;
+  --blood-text: #EC7355; /* Kontras >= 4.5:1 di atas permukaan gelap */
   --gold-antique: #C89A30;
+  --gold-text: #D7AA42;
   --moss-green: #4D7838;
   --moss-green-light: #6E9F52;
-  --white-soft: #1E1710;
 }
 
-/* Reset Standar */
+/* Reset & Aturan Dasar */
 *, *::before, *::after {
   box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 html, body {
@@ -58,51 +62,545 @@ html, body {
   font-size: 17px;
   line-height: 1.45;
   min-height: 100vh;
+  overflow-x: hidden;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* Latar Belakang Berdasarkan Wilayah (Bioma) */
-body.biome-forest {
-  background-image: radial-gradient(circle at 50% 10%, rgba(45, 74, 30, 0.08) 0%, transparent 60%);
-}
-body.biome-cave {
-  background-image: radial-gradient(circle at 50% 20%, rgba(70, 60, 50, 0.12) 0%, transparent 70%);
-}
-body.biome-swamp {
-  background-image: radial-gradient(circle at 50% 15%, rgba(60, 75, 45, 0.12) 0%, transparent 65%);
-}
-body.biome-citadel {
-  background-image: radial-gradient(circle at 50% 10%, rgba(139, 37, 0, 0.09) 0%, transparent 65%);
+/* Indikator Fokus Keyboard Jelas (Aksesibilitas) */
+:focus-visible {
+  outline: 3px solid var(--gold-antique);
+  outline-offset: 2px;
 }
 
-/* Container Utama Responsif */
-#app-root {
-  max-width: 1040px;
+/* Latar Belakang Berdasarkan Wilayah (Bioma) di Layar Gameplay */
+body.biome-forest {
+  background-image: radial-gradient(circle at 50% 10%, rgba(45, 74, 30, 0.09) 0%, transparent 60%);
+}
+body.biome-cave {
+  background-image: radial-gradient(circle at 50% 20%, rgba(70, 60, 50, 0.14) 0%, transparent 70%);
+}
+body.biome-swamp {
+  background-image: radial-gradient(circle at 50% 15%, rgba(60, 75, 45, 0.14) 0%, transparent 65%);
+}
+body.biome-citadel {
+  background-image: radial-gradient(circle at 50% 10%, rgba(139, 37, 0, 0.11) 0%, transparent 65%);
+}
+
+/* Wadah Utama Aplikasi */
+#app-shell {
+  max-width: 1060px;
   margin: 0 auto;
-  padding: 18px 16px 40px;
+  padding: 20px 16px 40px;
+}
+
+/* ========================================================
+   KOMPONEN UMUM LAYAR MENU, KARAKTER & PENGATURAN
+======================================================== */
+.screen-card-shell {
+  max-width: 720px;
+  margin: 12px auto 0;
+  background-color: var(--surface-parchment);
+  border: var(--border-thick);
+  border-radius: 3px;
+  padding: 26px 24px;
+  box-shadow: 5px 5px 0 var(--ink-border);
+}
+
+.menu-header,
+.step-header {
+  text-align: center;
+  border-bottom: var(--border-double);
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+}
+
+.scroll-ornament,
+.step-indicator {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.menu-main-title,
+.step-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 4vw, 2.35rem);
+  font-weight: 700;
+  margin: 0 0 6px;
+  color: var(--ink-deep);
+}
+
+.menu-subtitle,
+.step-subtitle {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--ink-secondary);
+  font-style: italic;
+}
+
+/* Tombol Woodcut Utama */
+.btn-woodcut {
+  background-color: var(--surface-card);
+  color: var(--ink-deep);
+  border: var(--border-thick);
+  border-radius: 3px;
+  font-family: var(--font-body);
+  font-size: 1.02rem;
+  font-weight: 700;
+  padding: 11px 18px;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--ink-border);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+  text-align: center;
+  min-height: 44px;
+}
+
+.btn-woodcut:not(:disabled):hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink-border);
+}
+
+.btn-woodcut:not(:disabled):active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ink-border);
+}
+
+.btn-woodcut:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-woodcut-primary {
+  background-color: var(--moss-green);
+  color: #FAF4E8;
+  border-color: var(--ink-deep);
+}
+
+[data-theme="dark"] .btn-woodcut-primary {
+  background-color: var(--moss-green);
+  color: #FAF4E8;
+  border-color: var(--ink-border);
+}
+
+.btn-woodcut-accent {
+  background-color: var(--blood-red);
+  color: #FAF4E8;
+  border-color: var(--ink-deep);
+}
+
+[data-theme="dark"] .btn-woodcut-accent {
+  background-color: #9E2E13;
+  color: #FAF4E8;
+  border-color: var(--ink-border);
+}
+
+.btn-woodcut-danger {
+  background-color: var(--surface-card);
+  color: var(--blood-text);
+  border-color: var(--blood-red);
+}
+
+.btn-woodcut-danger:not(:disabled):hover {
+  background-color: var(--blood-red);
+  color: #FAF4E8;
+}
+
+.step-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--ink-border);
+}
+
+.step-actions .btn-woodcut {
+  flex: 1;
+}
+
+.step-feedback {
+  min-height: 1.4em;
+  margin: 12px 0 0;
+  text-align: center;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+/* ========================================================
+   MAIN MENU
+======================================================== */
+.menu-illustration-wrap {
+  max-width: 340px;
+  margin: 0 auto 16px;
+  padding: 10px 14px;
+  background-color: var(--surface-card);
+  border: var(--border-thick);
+  box-shadow: 2px 2px 0 var(--ink-border);
+}
+
+.menu-world-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--ink-deep);
+}
+
+.menu-save-summary {
+  margin: 0 auto 14px;
+  padding: 8px 12px;
+  background-color: var(--surface-card);
+  border: 1px dashed var(--ink-border);
+  text-align: center;
+  font-size: 0.96rem;
+  color: var(--ink-secondary);
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 380px;
+  margin: 0 auto;
+}
+
+.btn-woodcut .btn-main-label {
+  display: block;
+}
+
+.btn-woodcut .btn-sub-label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+  opacity: 0.92;
+  margin-top: 2px;
+}
+
+.confirm-banner {
+  margin-top: 16px;
+  padding: 14px 16px;
+  background-color: var(--surface-card);
+  border: 2px solid var(--blood-red);
+  box-shadow: 3px 3px 0 var(--ink-border);
+}
+
+.confirm-banner-text {
+  margin: 0 0 12px;
+  font-weight: 600;
+  color: var(--blood-text);
+  text-align: center;
+}
+
+.confirm-banner-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.controls-guide {
+  margin-top: 20px;
+  padding: 14px 16px;
+  background-color: var(--surface-card);
+  border: 1px solid var(--ink-border);
+}
+
+.guide-title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  margin: 0 0 8px;
+  color: var(--ink-deep);
+}
+
+.guide-list {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink-secondary);
+  font-size: 0.95rem;
+}
+
+.guide-list li + li {
+  margin-top: 4px;
+}
+
+/* ========================================================
+   CHARACTER SELECTION
+======================================================== */
+.hero-select-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.hero-option-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  background-color: var(--surface-card);
+  color: var(--ink-deep);
+  border: var(--border-thick);
+  border-radius: 3px;
+  padding: 16px 14px;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--ink-border);
+  transition: transform 0.08s ease, border-color 0.12s ease, box-shadow 0.08s ease;
+}
+
+.hero-option-card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink-border);
+}
+
+.hero-option-card.selected {
+  border-color: var(--moss-green);
+  box-shadow: 0 0 0 2px var(--moss-green), 4px 4px 0 var(--ink-border);
+}
+
+.hero-art-frame {
+  width: 120px;
+  height: 130px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  background-color: var(--surface-parchment);
+  border: 1px solid var(--ink-border);
+}
+
+.hero-art {
+  width: 100%;
+  height: 100%;
+  color: var(--ink-deep);
+}
+
+.hero-option-title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.hero-option-archetype {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--gold-text);
+}
+
+.hero-option-desc {
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+}
+
+.hero-selected-badge {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 2px 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border: 1px solid var(--ink-border);
+  background-color: var(--surface-parchment);
+  color: var(--ink-secondary);
+}
+
+.hero-option-card.selected .hero-selected-badge {
+  background-color: var(--moss-green);
+  color: #FAF4E8;
+  border-color: var(--ink-deep);
+}
+
+/* ========================================================
+   CHARACTER CREATION
+======================================================== */
+.create-layout {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.hero-preview-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background-color: var(--surface-card);
+  border: var(--border-thick);
+}
+
+.hero-preview-label {
+  margin: 0;
+  text-align: center;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.character-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-label {
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--ink-deep);
+}
+
+.form-input {
+  width: 100%;
+  padding: 10px 12px;
+  font-family: var(--font-body);
+  font-size: 1.08rem;
+  color: var(--ink-deep);
+  background-color: var(--surface-card);
+  border: var(--border-thick);
+  border-radius: 2px;
+}
+
+.form-input.is-invalid {
+  border-color: var(--blood-red);
+}
+
+.form-input.is-valid {
+  border-color: var(--moss-green);
+}
+
+.form-hint {
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+}
+
+.form-error {
+  min-height: 1.4em;
+  margin: 2px 0 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--blood-text);
+}
+
+/* ========================================================
+   CHARACTER CONFIRMATION
+======================================================== */
+.confirm-summary-card {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 18px;
+  align-items: center;
+  padding: 16px;
+  background-color: var(--surface-card);
+  border: var(--border-thick);
+}
+
+.confirm-details {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.confirm-row {
+  border-bottom: 1px dashed var(--ink-border);
+  padding-bottom: 6px;
+}
+
+.confirm-row dt {
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
+}
+
+.confirm-row dd {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--ink-deep);
+  overflow-wrap: anywhere;
+}
+
+.confirm-note {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  background-color: var(--surface-card);
+  border: 1px dashed var(--ink-border);
+  text-align: center;
+  font-size: 0.95rem;
+  color: var(--ink-secondary);
+}
+
+/* ========================================================
+   SETTINGS SCREEN
+======================================================== */
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.setting-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  background-color: var(--surface-card);
+  border: var(--border-thick);
+}
+
+.setting-item-danger {
+  border-color: var(--blood-red);
+}
+
+.setting-label {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  margin: 0 0 2px;
+  color: var(--ink-deep);
+}
+
+.setting-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+}
+
+.setting-item .btn-woodcut {
+  flex-shrink: 0;
+  min-width: 150px;
+}
+
+/* ========================================================
+   GAMEPLAY LAYOUT & HEADER
+======================================================== */
+.game-layout {
   display: grid;
   gap: 22px;
   grid-template-columns: 1fr;
 }
 
 @media (min-width: 820px) {
-  #app-root {
+  .game-layout {
     grid-template-columns: 1.15fr 0.95fr;
     align-items: start;
-    padding-top: 28px;
+    padding-top: 8px;
   }
   .game-header {
     grid-column: 1 / -1;
   }
 }
 
-/* ========================================================
-   HEADER & UTILITAS
-======================================================== */
 .game-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 14px;
   border-bottom: var(--border-double);
   padding-bottom: 12px;
 }
@@ -125,6 +623,8 @@ body.biome-citadel {
 
 .utility-bar {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
 }
 
@@ -134,13 +634,14 @@ body.biome-citadel {
   color: var(--ink-deep);
   font-family: var(--font-body);
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   padding: 6px 12px;
-  border-radius: 4px;
+  border-radius: 3px;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 38px;
   box-shadow: 2px 2px 0 var(--ink-border);
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
@@ -155,14 +656,20 @@ body.biome-citadel {
   box-shadow: 1px 1px 0 var(--ink-border);
 }
 
+.util-icon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
 /* ========================================================
-   ARENA PERTARUNGAN (PANEL KIRI)
+   ARENA PERTARUNGAN & PROFIL PAHLAWAN
 ======================================================== */
 .arena {
   background-color: var(--surface-parchment);
   border: var(--border-thick);
-  border-radius: 4px;
-  padding: 18px 20px 22px;
+  border-radius: 3px;
+  padding: 16px 20px 22px;
   text-align: center;
   position: relative;
   box-shadow: 4px 4px 0 var(--ink-border);
@@ -170,11 +677,61 @@ body.biome-citadel {
   user-select: none;
 }
 
+/* Profil Pahlawan Ringkas di Arena */
+.hero-profile-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  background-color: var(--surface-card);
+  border: 1px solid var(--ink-border);
+  text-align: left;
+}
+
+.hero-mini-avatar {
+  width: 40px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--surface-parchment);
+  border: 1px solid var(--ink-border);
+}
+
+.hero-mini-avatar svg {
+  width: 34px;
+  height: 38px;
+}
+
+.hero-profile-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hero-profile-name {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-deep);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-profile-gender {
+  font-size: 0.85rem;
+  color: var(--ink-secondary);
+}
+
 /* Row Atas: Bioma & Kombo */
 .arena-top-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 10px;
 }
 
@@ -182,7 +739,7 @@ body.biome-citadel {
   font-size: 0.85rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--moss-green);
   border: 1px solid currentColor;
   padding: 3px 8px;
@@ -201,14 +758,14 @@ body.biome-citadel {
 }
 
 .combo-counter.combo-active {
-  color: var(--blood-red);
-  transform: scale(1.1);
+  color: var(--blood-text);
+  transform: scale(1.08);
 }
 
 .combo-num {
   font-family: var(--font-display);
-  font-size: 1.15rem;
-  color: var(--blood-red);
+  font-size: 1.12rem;
+  color: var(--blood-text);
 }
 
 /* HUD Emas & Tahap */
@@ -225,7 +782,16 @@ body.biome-citadel {
   font-family: var(--font-body);
   font-size: 1.7rem;
   font-weight: 700;
-  color: var(--gold-antique);
+  color: var(--gold-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.coin-symbol svg {
+  width: 24px;
+  height: 24px;
+  display: block;
 }
 
 .stage-tag {
@@ -250,15 +816,15 @@ body.biome-citadel {
 .boss-timer-label {
   font-size: 0.8rem;
   font-weight: 700;
-  color: var(--blood-red);
+  color: var(--blood-text);
   letter-spacing: 0.05em;
 }
 
 .boss-timer-val {
   font-weight: 700;
-  color: var(--blood-red);
+  color: var(--blood-text);
   font-variant-numeric: tabular-nums;
-  width: 32px;
+  width: 34px;
 }
 
 .boss-timer-bar {
@@ -336,10 +902,10 @@ body.biome-citadel {
 
 .monster-trigger {
   background: transparent;
-  border: none;
-  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  padding: 4px;
   cursor: pointer;
-  outline: none;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -372,6 +938,7 @@ body.biome-citadel {
 .battle-stats-row {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 16px;
   margin-top: 18px;
   padding-top: 12px;
@@ -427,7 +994,7 @@ body.biome-citadel {
   align-items: center;
   background-color: var(--surface-card);
   border: var(--border-thick);
-  border-radius: 4px;
+  border-radius: 3px;
   padding: 10px 14px;
   color: var(--ink-deep);
   font-family: inherit;
@@ -449,9 +1016,8 @@ body.biome-citadel {
 }
 
 .upgrade-card:disabled {
-  opacity: 0.55;
+  opacity: 0.62;
   cursor: not-allowed;
-  filter: grayscale(0.5);
 }
 
 .upgrade-icon-slot {
@@ -481,7 +1047,7 @@ body.biome-citadel {
 }
 
 .upgrade-desc {
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   color: var(--ink-secondary);
 }
 
@@ -489,17 +1055,27 @@ body.biome-citadel {
   text-align: right;
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
 }
 
 .upgrade-cost {
   font-weight: 700;
-  color: var(--gold-antique);
-  font-size: 1.1rem;
+  color: var(--gold-text);
+  font-size: 1.08rem;
   font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.upgrade-cost-coin svg {
+  width: 15px;
+  height: 15px;
+  display: block;
 }
 
 .upgrade-level {
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   color: var(--ink-secondary);
 }
 
@@ -508,20 +1084,21 @@ body.biome-citadel {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   padding-top: 14px;
   border-top: 1px dashed var(--ink-border);
   color: var(--ink-secondary);
-  font-size: 0.88rem;
+  font-size: 0.9rem;
 }
 
 .btn-ink-danger {
   background: transparent;
   border: 1px solid var(--blood-red);
-  color: var(--blood-red);
+  color: var(--blood-text);
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   font-weight: 600;
-  padding: 5px 12px;
+  padding: 6px 12px;
   border-radius: 3px;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -529,14 +1106,12 @@ body.biome-citadel {
 
 .btn-ink-danger:hover {
   background: var(--blood-red);
-  color: var(--bg-parchment);
+  color: #FAF4E8;
 }
 
 /* ========================================================
    ANIMASI & GAME FEEL (FEEDBACK PUKULAN)
 ======================================================== */
-
-/* Guncangan Arena (Screen Shake) */
 .shake {
   animation: arena-shake 0.14s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
@@ -548,7 +1123,6 @@ body.biome-citadel {
   40%, 60% { transform: translate3d(2px, 1px, 0); }
 }
 
-/* Hit-Flash & Tekukan Monster */
 .monster-art-frame.hit {
   transform: scale(0.92) rotate(-3deg);
   filter: brightness(2) contrast(1.5);
@@ -559,13 +1133,12 @@ body.biome-citadel {
   filter: sepia(1) hue-rotate(-50deg) saturate(3);
 }
 
-/* Angka Damage Melayang */
 .pop-damage {
   position: absolute;
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 1.3rem;
-  color: var(--blood-red);
+  color: var(--blood-text);
   pointer-events: none;
   animation: pop-rise 0.75s ease-out forwards;
   z-index: 50;
@@ -574,7 +1147,7 @@ body.biome-citadel {
 
 .pop-damage.crit {
   font-size: 1.85rem;
-  color: #B51D00;
+  color: var(--blood-red);
   text-shadow: 2px 2px 0 var(--gold-antique);
 }
 
@@ -584,13 +1157,20 @@ body.biome-citadel {
   100% { transform: translate3d(0, -65px, 0) scale(0.9); opacity: 0; }
 }
 
-/* Koin Melayang Terbang Menuju HUD Emas */
 .flying-coin {
   position: absolute;
-  font-size: 1.25rem;
+  width: 20px;
+  height: 20px;
+  color: var(--gold-antique);
   pointer-events: none;
   z-index: 60;
   animation: coin-fly 0.65s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+}
+
+.flying-coin svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 @keyframes coin-fly {
@@ -598,7 +1178,6 @@ body.biome-citadel {
   100% { transform: translate3d(var(--tx, -40px), var(--ty, -100px), 0) scale(0.4); opacity: 0; }
 }
 
-/* Partikel Pukulan (Sparks) */
 .hit-spark {
   position: absolute;
   width: 5px;
@@ -614,8 +1193,58 @@ body.biome-citadel {
   100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
 }
 
+/* ========================================================
+   RESPONSIVITAS MOBILE (LAYAR SEMPIT)
+======================================================== */
+@media (max-width: 640px) {
+  .screen-card-shell {
+    padding: 18px 15px;
+    margin-top: 4px;
+  }
+
+  .hero-select-grid,
+  .create-layout,
+  .confirm-summary-card {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-preview-box,
+  .confirm-summary-card {
+    justify-items: center;
+    text-align: center;
+  }
+
+  .setting-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .setting-item .btn-woodcut {
+    width: 100%;
+  }
+
+  .step-actions,
+  .confirm-banner-actions {
+    flex-direction: column;
+  }
+
+  .game-header {
+    flex-direction: column;
+  }
+
+  .utility-bar {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
 /* Aksesibilitas Prefers Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
   .shake, .pop-damage, .flying-coin, .hit-spark, .monster-art-frame {
     animation: none !important;
     transition: none !important;
