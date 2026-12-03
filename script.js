@@ -1,13 +1,35 @@
 /**
- * script.js - Logika Inti Permainan, Navigasi Layar, Karakter, & Game Feel "Tap Adventure"
- * Mengelola state tunggal, validasi & migrasi localStorage, alur RPG awal
- * (Main Menu -> Selection -> Creation -> Confirmation -> Gameplay), serta loop pertarungan.
+ * script.js - Logika Inti Permainan, Navigasi Layar, Karakter, Shield, & Skill "Tap Adventure"
+ * Mengelola state tunggal, validasi & migrasi localStorage, alur RPG awal,
+ * mekanik Shield + titik kelemahan, dialog kemenangan/kekalahan bos, serta skill Chrono Freeze.
  */
 
 // Kunci penyimpanan localStorage (tetap menggunakan key resmi proyek)
 const SAVE_KEY = "tap_adventure_save_v2";
 const THEME_KEY = "tap_adventure_theme";
 const SAVE_VERSION = 2;
+
+// Konfigurasi awal skill Chrono Freeze (harga 2.000 Gold agar seimbang namun terjangkau untuk demo UAS)
+const CHRONO_FREEZE_CONFIG = {
+  id: "chronoFreeze",
+  name: "Chrono Freeze",
+  cost: 2000,
+  duration: 4.0,
+  cooldown: 30.0
+};
+
+// Koordinat aman (persentase di dalam .monster-stage) agar titik kelemahan tidak menimpa tombol atau tepi layar
+const WEAK_SPOT_POSITIONS = [
+  { x: 14, y: 24 },
+  { x: 86, y: 24 },
+  { x: 12, y: 52 },
+  { x: 88, y: 52 },
+  { x: 14, y: 78 },
+  { x: 86, y: 78 },
+  { x: 26, y: 16 },
+  { x: 74, y: 16 }
+];
+const WEAK_SPOT_RELOCATE_SECONDS = 5.0;
 
 // Ikon SVG inline ringkas agar seluruh UI konsisten bergaya woodcut tanpa emoji
 const COIN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><line x1="12" y1="8.5" x2="12" y2="15.5"/></svg>`;
@@ -80,6 +102,10 @@ function createDefaultState(theme = "light") {
     kills: 0,
     levels: {},
     character: null,
+    skills: {
+      chronoFreezeOwned: false,
+      chronoFreezeCooldown: 0
+    },
     theme: theme === "dark" ? "dark" : "light"
   };
 }
@@ -93,20 +119,22 @@ function isValidCharacter(charObj) {
   return trimmed.length >= 3 && trimmed.length <= 16;
 }
 
-// Cek apakah pemain punya progres nyata (berguna untuk mendeteksi save lama tanpa karakter)
+// Cek apakah pemain punya progres nyata (berguna untuk mendeteksi save lama)
 function hasSavedProgress(stateObj) {
   if (!stateObj) return false;
   const hasUpgrades = Object.values(stateObj.levels || {}).some(lvl => lvl > 0);
+  const hasSkill = Boolean(stateObj.skills && stateObj.skills.chronoFreezeOwned);
   return (
     stateObj.stage > 1 ||
     stateObj.gold > 0 ||
     stateObj.kills > 0 ||
     hasUpgrades ||
+    hasSkill ||
     stateObj.hp < calculateMaxHp(stateObj.stage)
   );
 }
 
-// Muat dan validasi save game (mendukung migrasi save lama sebelum fitur karakter)
+// Muat dan validasi save game (mendukung migrasi save lama sebelum fitur karakter & skill)
 function loadAndValidateState() {
   let savedTheme = "light";
   let hasExplicitThemeKey = false;
@@ -156,7 +184,17 @@ function loadAndValidateState() {
       ? { name: parsed.character.name.trim(), gender: parsed.character.gender }
       : null;
 
-    // Prioritaskan THEME_KEY karena pengaturan tema dapat diubah kapan saja dari menu utama
+    // Migrasi aman untuk kepemilikan dan cooldown skill Chrono Freeze
+    const rawSkills = parsed.skills && typeof parsed.skills === "object" && !Array.isArray(parsed.skills)
+      ? parsed.skills
+      : {};
+    const safeSkills = {
+      chronoFreezeOwned: Boolean(rawSkills.chronoFreezeOwned),
+      chronoFreezeCooldown: Number.isFinite(rawSkills.chronoFreezeCooldown)
+        ? Math.max(0, Math.min(CHRONO_FREEZE_CONFIG.cooldown, rawSkills.chronoFreezeCooldown))
+        : 0
+    };
+
     const safeTheme = hasExplicitThemeKey
       ? savedTheme
       : (parsed.theme === "dark" || parsed.theme === "light" ? parsed.theme : savedTheme);
@@ -169,6 +207,7 @@ function loadAndValidateState() {
       kills: safeKills,
       levels: safeLevels,
       character: safeCharacter,
+      skills: safeSkills,
       theme: safeTheme
     };
   } catch (e) {
@@ -181,13 +220,25 @@ function loadAndValidateState() {
 let state = loadAndValidateState();
 let activeScreen = "menu";
 let settingsReturnScreen = "menu";
-let creationMode = "new"; // "new" = mulai baru, "legacy" = melengkapi save lama tanpa hapus progres
+let creationMode = "new"; // "new" | "legacy"
 let draftCharacter = { gender: "", name: "" };
 
+// Status pertarungan eksplisit: "idle" | "fighting" | "victory" | "defeat"
+let battleStatus = "idle";
+
+// State sementara pertarungan, Shield, dan Chrono Freeze
 let comboCount = 0;
 let lastTapTime = 0;
 let bossTimeRemaining = 30;
 let bossMaxTime = 30;
+let chronoFreezeRemaining = 0;
+
+let shieldActive = false;
+let shieldHits = 0;
+let shieldMaxHits = 0;
+let weakSpotIndex = 0;
+let weakSpotElapsed = 0;
+let shieldHintOverride = "";
 
 // Helper DOM
 const $ = id => document.getElementById(id);
@@ -202,7 +253,10 @@ const SCREENS = {
 };
 
 const arenaEl = $("arena");
+const monsterStageEl = $("monster-stage");
+const monsterBtnEl = $("monster-btn");
 const monsterFrameEl = $("monster-art-wrapper");
+const weakSpotBtnEl = $("weak-spot-btn");
 const shopListEl = $("shop-list");
 const upgradeButtons = {};
 const heroCardButtons = {};
@@ -226,7 +280,6 @@ function syncUtilityUI() {
   const isMuted = audio.isMuted;
   const isDark = state.theme === "dark";
 
-  // Sinkronisasi tombol header di gameplay
   const btnSound = $("btn-sound");
   btnSound.setAttribute("aria-pressed", String(!isMuted));
   btnSound.querySelector(".util-icon").innerHTML = isMuted ? SOUND_OFF_SVG : SOUND_ON_SVG;
@@ -237,7 +290,6 @@ function syncUtilityUI() {
   btnTheme.querySelector(".util-icon").innerHTML = isDark ? THEME_SUN_SVG : THEME_MOON_SVG;
   btnTheme.querySelector(".util-text").textContent = isDark ? "Siang" : "Malam";
 
-  // Sinkronisasi tombol di layar Pengaturan
   const btnSettingsSound = $("btn-settings-sound");
   btnSettingsSound.setAttribute("aria-pressed", String(!isMuted));
   btnSettingsSound.textContent = isMuted ? "Dibisukan" : "Aktif";
@@ -248,7 +300,7 @@ function syncUtilityUI() {
 }
 
 // ========================================================
-// NAVIGASI LAYAR TANPA RELOAD BROWSER
+// INISIALISASI SHIELD, TITIK KELEMAHAN, & BOSS TIMER
 // ========================================================
 function syncBossTimerForCurrentStage() {
   if (isBossStage(state.stage)) {
@@ -261,9 +313,39 @@ function syncBossTimerForCurrentStage() {
   }
 }
 
+function initShieldForCurrentStage() {
+  const monster = getMonsterForStage(state.stage);
+  shieldHintOverride = "";
+  weakSpotElapsed = 0;
+
+  if (monster.hasShield && monster.shieldPoints > 0) {
+    shieldActive = true;
+    shieldHits = 0;
+    shieldMaxHits = monster.shieldPoints;
+    weakSpotIndex = Math.floor(Math.random() * WEAK_SPOT_POSITIONS.length);
+  } else {
+    shieldActive = false;
+    shieldHits = 0;
+    shieldMaxHits = 0;
+  }
+}
+
+function moveWeakSpot(customHint = "") {
+  if (WEAK_SPOT_POSITIONS.length > 1) {
+    const offset = 1 + Math.floor(Math.random() * (WEAK_SPOT_POSITIONS.length - 1));
+    weakSpotIndex = (weakSpotIndex + offset) % WEAK_SPOT_POSITIONS.length;
+  }
+  weakSpotElapsed = 0;
+  shieldHintOverride = customHint;
+}
+
+// ========================================================
+// NAVIGASI LAYAR TANPA RELOAD BROWSER
+// ========================================================
 function showScreen(targetName) {
-  // Jika meninggalkan arena gameplay, simpan progres & hentikan bias delta waktu
   if (activeScreen === "game" && targetName !== "game") {
+    battleStatus = "idle";
+    chronoFreezeRemaining = 0;
     saveGame();
   }
 
@@ -275,10 +357,17 @@ function showScreen(targetName) {
 
   if (targetName === "game") {
     lastTimestamp = performance.now();
-    syncBossTimerForCurrentStage();
+    battleStatus = "fighting";
+    chronoFreezeRemaining = 0;
+    // Pastikan stage bos selalu mulai dengan kondisi penuh aman saat masuk dari menu
+    if (isBossStage(state.stage)) {
+      state.hp = Math.min(state.hp, calculateMaxHp(state.stage));
+      syncBossTimerForCurrentStage();
+    }
+    initShieldForCurrentStage();
     render();
   } else {
-    // Pastikan latar wilayah arena tidak menempel saat di menu/pembuatan karakter
+    battleStatus = "idle";
     document.body.className = "";
   }
 
@@ -294,7 +383,6 @@ function showScreen(targetName) {
     renderSettingsScreen();
   }
 
-  // Kembalikan scroll ke atas halaman agar pergantian layar terasa rapi di HP/laptop
   window.scrollTo({ top: 0, behavior: "auto" });
 }
 
@@ -322,7 +410,6 @@ function renderMainMenu() {
     btnNewGame.textContent = "Mulai Petualangan Baru";
     saveSummary.hidden = true;
   } else if (hasProg) {
-    // Save lama sebelum sistem karakter: tetap bisa dilanjutkan setelah melengkapi karakter
     btnContinue.hidden = false;
     btnContinueLabel.textContent = "Lanjutkan & Buat Karakter";
     btnContinueMeta.textContent = `Tahap ${state.stage} • ${formatNumber(state.gold)} Emas (tanpa hapus progres)`;
@@ -339,10 +426,7 @@ function renderMainMenu() {
 
 function startCharacterFlow(mode) {
   creationMode = mode;
-  draftCharacter = {
-    gender: "",
-    name: ""
-  };
+  draftCharacter = { gender: "", name: "" };
   showScreen("select");
 }
 
@@ -522,7 +606,6 @@ $("btn-confirm-start").addEventListener("click", () => {
   audio.playBuy();
 
   if (creationMode === "new") {
-    // Timpa progres lama hanya saat pemain benar-benar mengonfirmasi mulai baru
     state = Object.assign(createDefaultState(state.theme), {
       character: {
         name: draftCharacter.name,
@@ -531,7 +614,6 @@ $("btn-confirm-start").addEventListener("click", () => {
     });
     comboCount = 0;
   } else {
-    // Mode legacy: pertahankan progres stage, gold, hp, kills, levels
     state.version = SAVE_VERSION;
     state.character = {
       name: draftCharacter.name,
@@ -576,17 +658,19 @@ settingsWipeBtn.addEventListener("click", () => {
   if (settingsWipeBtn.dataset.confirming) {
     state = createDefaultState(state.theme);
     comboCount = 0;
+    chronoFreezeRemaining = 0;
     syncBossTimerForCurrentStage();
+    initShieldForCurrentStage();
     saveGame();
     delete settingsWipeBtn.dataset.confirming;
     settingsWipeBtn.textContent = "Hapus Data";
     $("btn-settings-back-game").hidden = true;
     settingsReturnScreen = "menu";
-    $("settings-status").textContent = "Seluruh progres dan identitas karakter berhasil dihapus.";
+    $("settings-status").textContent = "Seluruh progres, skill, dan identitas karakter berhasil dihapus.";
   } else {
     settingsWipeBtn.dataset.confirming = "true";
     settingsWipeBtn.textContent = "Yakin? Klik Sekali Lagi";
-    $("settings-status").textContent = "Peringatan: Semua emas, tahap, dan karakter akan terhapus.";
+    $("settings-status").textContent = "Peringatan: Semua emas, tahap, skill, dan karakter akan terhapus.";
     setTimeout(() => {
       if (settingsWipeBtn.dataset.confirming) {
         delete settingsWipeBtn.dataset.confirming;
@@ -609,7 +693,7 @@ $("btn-settings-back-menu").addEventListener("click", () => {
 });
 
 // ========================================================
-// GAMEPLAY UTAMA: HELPER, TOKO, RENDER, & PERTARUNGAN
+// GAMEPLAY UTAMA: HELPER, TOKO, RENDER, SHIELD, & SKILL
 // ========================================================
 function formatNumber(n) {
   if (n >= 1e9) return (n / 1e9).toFixed(2) + " M";
@@ -631,7 +715,6 @@ function getComboMultiplier() {
   return 1.0;
 }
 
-// Inisialisasi daftar kartu toko
 function initShopCards() {
   UPGRADES.forEach(u => {
     const btn = document.createElement("button");
@@ -669,13 +752,135 @@ function initShopCards() {
   });
 }
 
-// Render tampilan gameplay agar selalu sinkron dengan state
+// Render panel Shield dan tombol Titik Kelemahan di dalam .monster-stage
+function renderShieldUI() {
+  const shieldPanel = $("shield-panel");
+  const isShowingShield = battleStatus === "fighting" && shieldActive;
+
+  shieldPanel.hidden = !isShowingShield;
+  weakSpotBtnEl.hidden = !isShowingShield;
+  monsterFrameEl.classList.toggle("shielded", isShowingShield);
+
+  if (isShowingShield) {
+    const remainingShield = Math.max(0, shieldMaxHits - shieldHits);
+    const shieldPct = shieldMaxHits > 0 ? (remainingShield / shieldMaxHits) * 100 : 0;
+    $("shield-progress-text").textContent = `PECAHKAN SHIELD: ${shieldHits} / ${shieldMaxHits} TITIK`;
+    $("shield-bar-fill").style.width = `${shieldPct}%`;
+    $("shield-gauge").setAttribute("aria-valuemax", String(shieldMaxHits));
+    $("shield-gauge").setAttribute("aria-valuenow", String(remainingShield));
+    $("shield-hint").textContent =
+      shieldHintOverride || "Monster terlindungi! Serangan tidak melukai sebelum seluruh titik kelemahan dihancurkan.";
+
+    const pos = WEAK_SPOT_POSITIONS[weakSpotIndex] || WEAK_SPOT_POSITIONS[0];
+    weakSpotBtnEl.style.left = `${pos.x}%`;
+    weakSpotBtnEl.style.top = `${pos.y}%`;
+  }
+}
+
+// Render panel Dialog Bos ketika status battle victory / defeat
+function renderBossDialogUI(currentMonster) {
+  const dialogPanel = $("boss-dialog");
+  const isDialogOpen = battleStatus === "victory" || battleStatus === "defeat";
+
+  monsterStageEl.hidden = isDialogOpen;
+  dialogPanel.hidden = !isDialogOpen;
+
+  if (!isDialogOpen) return;
+
+  dialogPanel.classList.toggle("is-victory", battleStatus === "victory");
+  dialogPanel.classList.toggle("is-defeat", battleStatus === "defeat");
+
+  const artContainer = $("boss-dialog-art");
+  if (artContainer.dataset.bossId !== currentMonster.id) {
+    artContainer.innerHTML = currentMonster.svg;
+    artContainer.dataset.bossId = currentMonster.id;
+  }
+
+  $("boss-dialog-heading").textContent = currentMonster.name;
+
+  if (battleStatus === "victory") {
+    const rewardGold = calculateReward(state.stage);
+    $("boss-dialog-status").textContent = "Bos Dikalahkan";
+    $("boss-dialog-quote").textContent = `"${currentMonster.winDialog || "Kekalahan ini belum berakhir!"}"`;
+    $("boss-dialog-note").textContent = `Hadiah menanti: +${formatNumber(rewardGold)} Emas. Tekan Lanjutkan untuk maju ke Tahap ${state.stage + 1}.`;
+    $("btn-dialog-continue").hidden = false;
+    $("btn-dialog-retry").hidden = true;
+    $("btn-dialog-retreat").hidden = true;
+  } else {
+    $("boss-dialog-status").textContent = "Waktu Habis — Tantangan Gagal";
+    $("boss-dialog-quote").textContent = `"${currentMonster.loseDialog || "Kembalilah saat kau sudah lebih kuat!"}"`;
+    $("boss-dialog-note").textContent = "Emas dan perlengkapanmu tetap aman. Pilih Coba Lagi atau mundur 1 tahap untuk memperkuat diri.";
+    $("btn-dialog-continue").hidden = true;
+    $("btn-dialog-retry").hidden = false;
+    $("btn-dialog-retreat").hidden = false;
+  }
+}
+
+// Render kartu skill Chrono Freeze (harga, READY, ACTIVE, COOLDOWN, KHUSUS BOS)
+function renderChronoFreezeUI() {
+  const btn = $("btn-chrono-freeze");
+  const badge = $("chrono-status-badge");
+  const timerText = $("chrono-timer-text");
+  const isBoss = isBossStage(state.stage);
+
+  btn.classList.remove("is-ready", "is-active", "is-cooldown", "is-locked");
+
+  if (!state.skills.chronoFreezeOwned) {
+    badge.textContent = `${formatNumber(CHRONO_FREEZE_CONFIG.cost)} Emas`;
+    timerText.textContent = state.gold >= CHRONO_FREEZE_CONFIG.cost ? "Klik untuk membeli" : "Emas belum cukup";
+    btn.disabled = state.gold < CHRONO_FREEZE_CONFIG.cost;
+    btn.classList.add("is-locked");
+    btn.setAttribute("aria-label", `Beli skill Chrono Freeze seharga ${formatNumber(CHRONO_FREEZE_CONFIG.cost)} Emas`);
+    return;
+  }
+
+  if (chronoFreezeRemaining > 0) {
+    badge.textContent = "ACTIVE";
+    timerText.textContent = `Beku ${chronoFreezeRemaining.toFixed(1)}s`;
+    btn.disabled = true;
+    btn.classList.add("is-active");
+    btn.setAttribute("aria-label", `Chrono Freeze sedang aktif selama ${chronoFreezeRemaining.toFixed(1)} detik`);
+    return;
+  }
+
+  if (state.skills.chronoFreezeCooldown > 0) {
+    const cdSec = Math.ceil(state.skills.chronoFreezeCooldown);
+    badge.textContent = "COOLDOWN";
+    timerText.textContent = `Tunggu ${cdSec}s`;
+    btn.disabled = true;
+    btn.classList.add("is-cooldown");
+    btn.setAttribute("aria-label", `Chrono Freeze sedang cooldown, sisa ${cdSec} detik`);
+    return;
+  }
+
+  if (battleStatus !== "fighting") {
+    badge.textContent = "TERTUNDA";
+    timerText.textContent = "Selesaikan dialog bos";
+    btn.disabled = true;
+    return;
+  }
+
+  if (!isBoss) {
+    badge.textContent = "KHUSUS BOS";
+    timerText.textContent = "Siap di tahap bos";
+    btn.disabled = true;
+    btn.setAttribute("aria-label", "Chrono Freeze hanya bisa digunakan saat melawan bos");
+    return;
+  }
+
+  badge.textContent = "READY";
+  timerText.textContent = `Beku ${CHRONO_FREEZE_CONFIG.duration}s • Siap pakai`;
+  btn.disabled = false;
+  btn.classList.add("is-ready");
+  btn.setAttribute("aria-label", "Aktifkan Chrono Freeze untuk menghentikan timer bos sementara");
+}
+
+// Render tampilan gameplay utama agar selalu sinkron dengan state
 function render() {
   const currentMonster = getMonsterForStage(state.stage);
   const maxHp = calculateMaxHp(state.stage);
   const currentBiome = getBiome(state.stage);
 
-  // Tampilkan identitas karakter di profil arena
   const heroData = getHeroByGender(state.character ? state.character.gender : "laki-laki");
   const avatarWrap = $("game-hero-avatar");
   if (avatarWrap.dataset.gender !== heroData.gender) {
@@ -685,13 +890,11 @@ function render() {
   $("game-hero-name").textContent = state.character ? state.character.name : "Petualang";
   $("game-hero-gender").textContent = `${heroData.label} • ${heroData.archetype}`;
 
-  // Update Bioma di Body hanya saat layar gameplay aktif
   if (activeScreen === "game") {
     document.body.className = currentBiome.class;
   }
   $("biome-indicator").textContent = currentBiome.name;
 
-  // Update Emas, Stage & Statistik
   $("gold-text").textContent = formatNumber(state.gold);
   $("stage-text").textContent = "Tahap " + state.stage + (currentMonster.isBoss ? " · BOS" : "");
   $("monster-name").textContent = currentMonster.name;
@@ -701,30 +904,35 @@ function render() {
   $("stat-dps").textContent = formatNumber(getBaseDps());
   $("stat-kills").textContent = formatNumber(state.kills);
 
-  // Update Bar HP dan atribut ARIA progressbar
   const hpPercent = Math.max(0, Math.min(100, (state.hp / maxHp) * 100));
   $("hp-bar-fill").style.width = hpPercent + "%";
   $("hp-num-text").textContent = `${formatNumber(Math.max(0, state.hp))} / ${formatNumber(maxHp)}`;
   $("hp-gauge").setAttribute("aria-valuenow", String(Math.round(hpPercent)));
 
-  // Update Grafis Monster SVG
   if (monsterFrameEl.dataset.currentId !== currentMonster.id) {
     monsterFrameEl.innerHTML = currentMonster.svg;
     monsterFrameEl.dataset.currentId = currentMonster.id;
   }
 
-  // Update Boss Timer Bar
   const bossWrap = $("boss-timer-wrap");
   if (currentMonster.isBoss) {
     bossWrap.style.display = "flex";
+    const isFrozen = chronoFreezeRemaining > 0;
+    bossWrap.classList.toggle("frozen", isFrozen);
+    $("boss-freeze-badge").hidden = !isFrozen;
     $("boss-timer-num").textContent = Math.ceil(bossTimeRemaining) + "s";
     const timerPercent = Math.max(0, (bossTimeRemaining / bossMaxTime) * 100);
     $("boss-timer-fill").style.width = timerPercent + "%";
   } else {
     bossWrap.style.display = "none";
+    bossWrap.classList.remove("frozen");
+    $("boss-freeze-badge").hidden = true;
   }
 
-  // Update Status Tombol Upgrade
+  renderShieldUI();
+  renderBossDialogUI(currentMonster);
+  renderChronoFreezeUI();
+
   UPGRADES.forEach(u => {
     const btn = upgradeButtons[u.id];
     const cost = getUpgradeCost(u);
@@ -733,7 +941,6 @@ function render() {
     btn.disabled = state.gold < cost;
   });
 
-  // Update Indikator Kombo
   const comboBox = $("combo-box");
   const comboVal = $("combo-val");
   if (comboCount > 1) {
@@ -749,6 +956,9 @@ function render() {
 function saveGame() {
   try {
     state.version = SAVE_VERSION;
+    if (state.skills) {
+      state.skills.chronoFreezeCooldown = Math.max(0, Number(state.skills.chronoFreezeCooldown.toFixed(2)));
+    }
     localStorage.setItem(SAVE_KEY, JSON.stringify(state));
     $("save-msg").textContent = "Tersimpan otomatis.";
   } catch (e) {
@@ -756,52 +966,17 @@ function saveGame() {
   }
 }
 
-// Berikan kerusakan (damage) pada monster
-function applyDamage(amount, isCrit = false, clickEvent = null) {
-  state.hp -= amount;
-
-  if (isCrit) {
-    audio.playCrit();
-    if (navigator.vibrate) {
-      try { navigator.vibrate(35); } catch (e) {}
-    }
-  } else {
-    audio.playHit();
-  }
-
-  triggerHitFeedback(isCrit);
-  spawnDamagePop(amount, isCrit, clickEvent);
-
-  if (state.hp <= 0) {
-    handleMonsterDefeat();
-  }
-
-  render();
-}
-
-// Feedback visual saat monster dipukul
-function triggerHitFeedback(isCrit) {
-  arenaEl.classList.remove("shake");
-  void arenaEl.offsetWidth; // Memaksa reflow agar animasi shake dapat berulang
-  arenaEl.classList.add("shake");
-
-  const hitClass = isCrit ? "crit-hit" : "hit";
-  monsterFrameEl.classList.add(hitClass);
-  setTimeout(() => {
-    monsterFrameEl.classList.remove(hitClass);
-  }, isCrit ? 120 : 80);
-}
-
-// Angka damage melayang di arena (mendukung klik mouse maupun ketukan keyboard)
-function spawnDamagePop(amount, isCrit, e) {
+// ========================================================
+// AKSI PERTARUNGAN, SHIELD, DAN TRANSISI DIALOG BOS
+// ========================================================
+function spawnFloatingText(text, cssClass, e) {
   const pop = document.createElement("span");
-  pop.className = "pop-damage" + (isCrit ? " crit" : "");
-  pop.textContent = (isCrit ? "KRITIKAL! -" : "-") + formatNumber(amount);
+  pop.className = cssClass;
+  pop.textContent = text;
 
   const arenaRect = arenaEl.getBoundingClientRect();
   const monsterRect = monsterFrameEl.getBoundingClientRect();
 
-  // Default muncul di tengah monster (penting saat pemain menyerang lewat keyboard)
   let x = monsterRect.left - arenaRect.left + monsterRect.width / 2;
   let y = monsterRect.top - arenaRect.top + monsterRect.height / 2;
 
@@ -818,8 +993,19 @@ function spawnDamagePop(amount, isCrit, e) {
 
   arenaEl.appendChild(pop);
   setTimeout(() => pop.remove(), 750);
+  return { x, y };
+}
 
-  spawnSparks(x, y);
+function triggerHitFeedback(isCrit) {
+  arenaEl.classList.remove("shake");
+  void arenaEl.offsetWidth;
+  arenaEl.classList.add("shake");
+
+  const hitClass = isCrit ? "crit-hit" : "hit";
+  monsterFrameEl.classList.add(hitClass);
+  setTimeout(() => {
+    monsterFrameEl.classList.remove(hitClass);
+  }, isCrit ? 120 : 80);
 }
 
 function spawnSparks(x, y) {
@@ -837,30 +1023,6 @@ function spawnSparks(x, y) {
     arenaEl.appendChild(spark);
     setTimeout(() => spark.remove(), 400);
   }
-}
-
-function handleMonsterDefeat() {
-  const rewardGold = calculateReward(state.stage);
-
-  state.gold += rewardGold;
-  state.kills++;
-
-  audio.playMonsterDead();
-  audio.playCoin();
-
-  spawnFlyingCoins();
-
-  state.stage++;
-  state.hp = calculateMaxHp(state.stage);
-
-  if (isBossStage(state.stage)) {
-    const nextBoss = getMonsterForStage(state.stage);
-    bossMaxTime = nextBoss.timerSeconds || 30;
-    bossTimeRemaining = bossMaxTime;
-    audio.playBossSpawn();
-  }
-
-  saveGame();
 }
 
 function spawnFlyingCoins() {
@@ -894,9 +1056,90 @@ function spawnFlyingCoins() {
   }
 }
 
-// Handler ketukan menyerang monster (mouse, sentuh, dan keyboard Enter/Spasi)
-$("monster-btn").addEventListener("click", e => {
-  if (activeScreen !== "game") return;
+// Menuntaskan kemenangan (dipanggil langsung untuk monster biasa, atau setelah tombol Lanjutkan pada bos)
+function advanceAfterDefeat() {
+  const rewardGold = calculateReward(state.stage);
+
+  state.gold += rewardGold;
+  state.kills++;
+
+  audio.playMonsterDead();
+  audio.playCoin();
+  spawnFlyingCoins();
+
+  state.stage++;
+  state.hp = calculateMaxHp(state.stage);
+  chronoFreezeRemaining = 0;
+
+  syncBossTimerForCurrentStage();
+  initShieldForCurrentStage();
+
+  if (isBossStage(state.stage)) {
+    audio.playBossSpawn();
+  }
+
+  saveGame();
+}
+
+function triggerBossVictory() {
+  if (battleStatus !== "fighting") return;
+  battleStatus = "victory";
+  state.hp = 0;
+  chronoFreezeRemaining = 0;
+  audio.playBossVictory();
+  render();
+}
+
+function triggerBossDefeat() {
+  if (battleStatus !== "fighting") return;
+  battleStatus = "defeat";
+  bossTimeRemaining = 0;
+  chronoFreezeRemaining = 0;
+  audio.playBossDefeat();
+  render();
+}
+
+function applyDamage(amount, isCrit = false, clickEvent = null) {
+  if (battleStatus !== "fighting" || shieldActive) return;
+
+  state.hp -= amount;
+
+  if (isCrit) {
+    audio.playCrit();
+    if (navigator.vibrate) {
+      try { navigator.vibrate(35); } catch (e) {}
+    }
+  } else {
+    audio.playHit();
+  }
+
+  triggerHitFeedback(isCrit);
+  const label = (isCrit ? "KRITIKAL! -" : "-") + formatNumber(amount);
+  const pos = spawnFloatingText(label, "pop-damage" + (isCrit ? " crit" : ""), clickEvent);
+  spawnSparks(pos.x, pos.y);
+
+  if (state.hp <= 0) {
+    if (isBossStage(state.stage)) {
+      triggerBossVictory();
+      return;
+    }
+    advanceAfterDefeat();
+  }
+
+  render();
+}
+
+// Ketukan pada monster utama
+monsterBtnEl.addEventListener("click", e => {
+  if (activeScreen !== "game" || battleStatus !== "fighting") return;
+
+  // Jika Shield aktif, serangan biasa diblokir dan beri umpan balik yang jelas
+  if (shieldActive) {
+    audio.playShieldHit(false);
+    triggerHitFeedback(false);
+    spawnFloatingText("TERLINDUNGI!", "pop-damage", e);
+    return;
+  }
 
   const now = performance.now();
   if (now - lastTapTime < 700) {
@@ -913,8 +1156,116 @@ $("monster-btn").addEventListener("click", e => {
   applyDamage(finalDamage, isCrit, e);
 });
 
+// Ketukan pada titik kelemahan Shield
+weakSpotBtnEl.addEventListener("click", e => {
+  if (activeScreen !== "game" || battleStatus !== "fighting" || !shieldActive) return;
+
+  shieldHits++;
+  const stageRect = monsterStageEl.getBoundingClientRect();
+  const btnRect = weakSpotBtnEl.getBoundingClientRect();
+  const clickX = btnRect.left - stageRect.left + btnRect.width / 2;
+  const clickY = btnRect.top - stageRect.top + btnRect.height / 2;
+
+  if (shieldHits >= shieldMaxHits) {
+    shieldActive = false;
+    shieldHintOverride = "";
+    audio.playShieldBreak();
+    const shieldPanel = $("shield-panel");
+    shieldPanel.classList.remove("shield-broken-flash");
+    void shieldPanel.offsetWidth;
+    shieldPanel.classList.add("shield-broken-flash");
+
+    spawnFloatingText("SHIELD HANCUR!", "pop-damage crit", e);
+    render();
+    if (e.detail === 0) {
+      monsterBtnEl.focus();
+    }
+  } else {
+    audio.playShieldHit(true);
+    moveWeakSpot("");
+    spawnSparks(clickX, clickY);
+    render();
+  }
+});
+
+// Tombol Dialog Bos: Lanjutkan (Victory)
+$("btn-dialog-continue").addEventListener("click", e => {
+  if (battleStatus !== "victory") return;
+  advanceAfterDefeat();
+  battleStatus = "fighting";
+  lastTimestamp = performance.now();
+  render();
+  if (e.detail === 0) {
+    monsterBtnEl.focus();
+  }
+});
+
+// Tombol Dialog Bos: Coba Lagi (Defeat)
+$("btn-dialog-retry").addEventListener("click", e => {
+  if (battleStatus !== "defeat") return;
+  state.hp = calculateMaxHp(state.stage);
+  comboCount = 0;
+  chronoFreezeRemaining = 0;
+  syncBossTimerForCurrentStage();
+  initShieldForCurrentStage();
+  battleStatus = "fighting";
+  lastTimestamp = performance.now();
+  saveGame();
+  render();
+  if (e.detail === 0) {
+    monsterBtnEl.focus();
+  }
+});
+
+// Tombol Dialog Bos: Kembali ke Petualangan (Defeat -> mundur 1 tahap tanpa hapus Gold/upgrade)
+$("btn-dialog-retreat").addEventListener("click", e => {
+  if (battleStatus !== "defeat") return;
+  state.stage = Math.max(1, state.stage - 1);
+  state.hp = calculateMaxHp(state.stage);
+  comboCount = 0;
+  chronoFreezeRemaining = 0;
+  syncBossTimerForCurrentStage();
+  initShieldForCurrentStage();
+  battleStatus = "fighting";
+  lastTimestamp = performance.now();
+  saveGame();
+  render();
+  if (e.detail === 0) {
+    monsterBtnEl.focus();
+  }
+});
+
+// Tombol Skill Chrono Freeze (Pembelian atau Aktivasi)
+$("btn-chrono-freeze").addEventListener("click", () => {
+  if (activeScreen !== "game") return;
+
+  if (!state.skills.chronoFreezeOwned) {
+    if (state.gold >= CHRONO_FREEZE_CONFIG.cost) {
+      state.gold -= CHRONO_FREEZE_CONFIG.cost;
+      state.skills.chronoFreezeOwned = true;
+      state.skills.chronoFreezeCooldown = 0;
+      audio.playBuy();
+      saveGame();
+      render();
+    }
+    return;
+  }
+
+  const canActivate =
+    battleStatus === "fighting" &&
+    isBossStage(state.stage) &&
+    chronoFreezeRemaining <= 0 &&
+    state.skills.chronoFreezeCooldown <= 0;
+
+  if (!canActivate) return;
+
+  chronoFreezeRemaining = CHRONO_FREEZE_CONFIG.duration;
+  audio.playChronoFreeze();
+  render();
+});
+
 // ========================================================
-// LOOP WAKTU UTAMA (DIJEDA SAAT TIDAK DI LAYAR GAMEPLAY)
+// LOOP WAKTU UTAMA (SATU SUMBER DELTA TIME YANG KONSISTEN)
 // ========================================================
 let lastTimestamp = performance.now();
 let autoSaveTimer = 0;
@@ -929,43 +1280,67 @@ setInterval(() => {
   const deltaSeconds = Math.min(1, Math.max(0, (currentNow - lastTimestamp) / 1000));
   lastTimestamp = currentNow;
 
-  // Jangan jalankan serangan otomatis atau timer bos ketika pemain berada di menu/karakter/pengaturan
-  if (activeScreen !== "game") return;
+  // Jangan jalankan pertarungan ketika di luar gameplay atau saat dialog kemenangan/kekalahan terbuka
+  if (activeScreen !== "game" || battleStatus !== "fighting") return;
 
+  // 1. Decay kombo ketukan cepat
   if (currentNow - lastTapTime > 1200 && comboCount > 0) {
     comboCount = Math.max(0, comboCount - 2);
-    render();
   }
 
-  const dps = getBaseDps();
-  if (dps > 0) {
-    state.hp -= dps * deltaSeconds;
-    if (state.hp <= 0) {
-      handleMonsterDefeat();
-    }
-    render();
-  }
-
-  if (isBossStage(state.stage)) {
-    bossTimeRemaining -= deltaSeconds;
-    if (bossTimeRemaining <= 0) {
-      state.stage = Math.max(1, state.stage - 1);
-      state.hp = calculateMaxHp(state.stage);
-      syncBossTimerForCurrentStage();
+  // 2. Pengaturan waktu Chrono Freeze & Cooldown
+  if (chronoFreezeRemaining > 0) {
+    chronoFreezeRemaining = Math.max(0, chronoFreezeRemaining - deltaSeconds);
+    if (chronoFreezeRemaining === 0) {
+      // Setelah durasi beku habis, skill masuk cooldown 30 detik dan langsung disimpan
+      state.skills.chronoFreezeCooldown = CHRONO_FREEZE_CONFIG.cooldown;
       saveGame();
-      render();
-    } else {
-      const timerPercent = Math.max(0, (bossTimeRemaining / bossMaxTime) * 100);
-      $("boss-timer-fill").style.width = timerPercent + "%";
-      $("boss-timer-num").textContent = Math.ceil(bossTimeRemaining) + "s";
+    }
+  } else if (state.skills.chronoFreezeOwned && state.skills.chronoFreezeCooldown > 0) {
+    state.skills.chronoFreezeCooldown = Math.max(0, state.skills.chronoFreezeCooldown - deltaSeconds);
+  }
+
+  // 3. Jika Shield aktif, perpindahan titik kelemahan bila terlalu lama tidak diketuk
+  //    dan serangan DPS otomatis ditahan sampai Shield hancur
+  if (shieldActive) {
+    weakSpotElapsed += deltaSeconds;
+    if (weakSpotElapsed >= WEAK_SPOT_RELOCATE_SECONDS) {
+      moveWeakSpot("Titik kelemahan berpindah! Ketuk titik baru untuk memecahkan Shield.");
+    }
+  } else {
+    // 4. Serangan otomatis per detik (DPS) tetap aktif selama Shield tidak melindungi monster
+    const dps = getBaseDps();
+    if (dps > 0) {
+      state.hp -= dps * deltaSeconds;
+      if (state.hp <= 0) {
+        if (isBossStage(state.stage)) {
+          triggerBossVictory();
+          return;
+        }
+        advanceAfterDefeat();
+      }
     }
   }
 
+  // 5. Timer Bos hanya berkurang ketika Chrono Freeze TIDAK aktif
+  if (isBossStage(state.stage)) {
+    if (chronoFreezeRemaining <= 0) {
+      bossTimeRemaining -= deltaSeconds;
+      if (bossTimeRemaining <= 0) {
+        triggerBossDefeat();
+        return;
+      }
+    }
+  }
+
+  // 6. Auto-save berkala tiap 6 detik
   autoSaveTimer += deltaSeconds;
   if (autoSaveTimer >= 6) {
     autoSaveTimer = 0;
     saveGame();
   }
+
+  render();
 }, 100);
 
 // ========================================================
@@ -990,7 +1365,7 @@ $("btn-to-menu").addEventListener("click", () => {
   showScreen("menu");
 });
 
-// Tombol Mulai Ulang Progres di gameplay (konfirmasi 2 langkah, mempertahankan karakter aktif)
+// Tombol Mulai Ulang Progres di gameplay (konfirmasi 2 langkah, mempertahankan karakter & skill? Tidak, reset gameplay juga mereset progres & skill kecuali karakter aktif)
 const resetBtn = $("btn-reset");
 resetBtn.addEventListener("click", () => {
   if (resetBtn.dataset.confirming) {
@@ -998,7 +1373,10 @@ resetBtn.addEventListener("click", () => {
       character: state.character
     });
     comboCount = 0;
+    chronoFreezeRemaining = 0;
+    battleStatus = "fighting";
     syncBossTimerForCurrentStage();
+    initShieldForCurrentStage();
     delete resetBtn.dataset.confirming;
     resetBtn.textContent = "Mulai Ulang Data";
     $("save-msg").textContent = "Progres petualangan dimulai ulang dari Tahap 1.";
@@ -1007,7 +1385,7 @@ resetBtn.addEventListener("click", () => {
   } else {
     resetBtn.dataset.confirming = "true";
     resetBtn.textContent = "Yakin? Klik Sekali Lagi";
-    $("save-msg").textContent = "Semua emas & pasukan akan hilang!";
+    $("save-msg").textContent = "Semua emas, pasukan, dan skill akan hilang!";
     setTimeout(() => {
       if (resetBtn.dataset.confirming) {
         delete resetBtn.dataset.confirming;
@@ -1024,4 +1402,5 @@ initHeroSelectionCards();
 initShopCards();
 applyTheme(state.theme);
 syncBossTimerForCurrentStage();
+initShieldForCurrentStage();
 showScreen("menu");
